@@ -1,0 +1,136 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rbsai_identity}
+      POSTGRES_USER: ${POSTGRES_USER:-rbsai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./services/identity/src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rbsai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  identity:
+    build:
+      context: ./services/identity
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 4001
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:4001/auth/google/callback}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-rbsai_identity}
+      POSTGRES_USER: ${POSTGRES_USER:-rbsai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      ACTIVE_LLM_PROVIDER: ${ACTIVE_LLM_PROVIDER:-openai}
+      ACTIVE_LLM_MODEL: ${ACTIVE_LLM_MODEL:-gpt-4o-mini}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET}
+      IDENTITY_SERVICE_URL: http://identity:4001
+      INGESTION_SERVICE_URL: http://ingestion:4002
+      RAG_SERVICE_URL: http://rag:4003
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-60}
+      RAG_RATE_LIMIT_MAX: ${RAG_RATE_LIMIT_MAX:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      - identity
+      - ingestion
+      - rag
+
+  ingestion:
+    build:
+      context: ./services/ingestion
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4002:4002"
+    environment:
+      PYTHON_ENV: ${PYTHON_ENV:-development}
+      PORT: 4002
+      JWT_SECRET: ${JWT_SECRET}
+      GOOGLE_SERVICE_ACCOUNT_KEY_PATH: ${GOOGLE_SERVICE_ACCOUNT_KEY_PATH:-/app/credentials/service_account.json}
+      GOOGLE_SERVICE_ACCOUNT_JSON_B64: ${GOOGLE_SERVICE_ACCOUNT_JSON_B64:-}
+      DRIVE_FOLDER_ROLE_MAP: ${DRIVE_FOLDER_ROLE_MAP:-{}}
+      DRIVE_POLL_INTERVAL_SECONDS: ${DRIVE_POLL_INTERVAL_SECONDS:-30}
+      PINECONE_API_KEY: ${PINECONE_API_KEY}
+      PINECONE_INDEX_NAME: ${PINECONE_INDEX_NAME:-rbsai-index}
+      PINECONE_ENVIRONMENT: ${PINECONE_ENVIRONMENT:-us-east-1-aws}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ./credentials:/app/credentials:ro
+    depends_on:
+      - identity
+
+  rag:
+    build:
+      context: ./services/rag
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4003:4003"
+    environment:
+      PYTHON_ENV: ${PYTHON_ENV:-development}
+      PORT: 4003
+      JWT_SECRET: ${JWT_SECRET}
+      PINECONE_API_KEY: ${PINECONE_API_KEY}
+      PINECONE_INDEX_NAME: ${PINECONE_INDEX_NAME:-rbsai-index}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-1.5-flash}
+      IDENTITY_SERVICE_URL: http://identity:4001
+      RAG_TOP_K: ${RAG_TOP_K:-8}
+      RAG_SCORE_THRESHOLD: ${RAG_SCORE_THRESHOLD:-0.3}
+      ENABLE_DEBUG_TIMING: ${ENABLE_DEBUG_TIMING:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      - identity
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4000}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres_data:

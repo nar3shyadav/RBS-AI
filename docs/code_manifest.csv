@@ -1,0 +1,65 @@
+Filename,Contribution,Purpose,Path
+docker-compose.yml,Infrastructure,Orchestrates all 5 services + PostgreSQL; defines env vars and network,/docker-compose.yml
+.env.example,Configuration,Template for all secrets; never commit .env,/.env.example
+shared/types/index.ts,Shared,TypeScript interfaces for JWT payload / RAG query+response / Citations / Errors,/shared/types/index.ts
+shared/types/models.py,Shared,Python Pydantic models mirroring TypeScript types,/shared/types/models.py
+shared/constants/roles.ts,Shared,Canonical RBAC role constants and hierarchy (TS),/shared/constants/roles.ts
+shared/constants/roles.py,Shared,Canonical RBAC role constants (Python),/shared/constants/roles.py
+shared/constants/pinecone_schema.py,Shared,Pinecone metadata field name constants and embedding dimensions,/shared/constants/pinecone_schema.py
+services/identity/src/index.ts,Identity Service,Express app entry; helmet/cors/passport/rate-limit; routes,/services/identity/src/index.ts
+services/identity/src/routes/auth.ts,Identity Service,Google OAuth2 callback; JWT issuance; /auth/me endpoint,/services/identity/src/routes/auth.ts
+services/identity/src/routes/admin.ts,Identity Service,Admin endpoints: model switch; user role management; folder mappings,/services/identity/src/routes/admin.ts
+services/identity/src/services/jwtService.ts,Identity Service,JWT sign/verify utilities — source of truth for token issuance,/services/identity/src/services/jwtService.ts
+services/identity/src/services/rbacService.ts,Identity Service,RBAC role mapping (Drive folder → roles); DB + env fallback,/services/identity/src/services/rbacService.ts
+services/identity/src/services/modelConfigService.ts,Identity Service,Active LLM config with in-memory cache + DB persistence; enables FR4.0,/services/identity/src/services/modelConfigService.ts
+services/identity/src/db/schema.sql,Identity Service,PostgreSQL schema: users / folder_role_mappings / active_model_config,/services/identity/src/db/schema.sql
+services/identity/src/db/pool.ts,Identity Service,PostgreSQL connection pool with transaction support,/services/identity/src/db/pool.ts
+services/identity/src/utils/logger.ts,Identity Service,Structured Winston logger,/services/identity/src/utils/logger.ts
+services/identity/src/tests/jwtService.test.ts,Testing,JWT sign/verify round-trip; expired/tampered/wrong-secret rejection,/services/identity/src/tests/jwtService.test.ts
+services/api-gateway/src/index.ts,API Gateway,Express entry; helmet/cors/correlation ID/rate-limit/proxy,/services/api-gateway/src/index.ts
+services/api-gateway/src/routes/proxy.ts,API Gateway,Route map: /auth→identity /rag→rag /admin→identity /ingest→ingestion,/services/api-gateway/src/routes/proxy.ts
+services/api-gateway/src/middleware/auth.ts,API Gateway,JWT verification middleware; role extraction from verified token only,/services/api-gateway/src/middleware/auth.ts
+services/api-gateway/src/middleware/correlationId.ts,API Gateway,Generates/propagates X-Correlation-ID for distributed tracing,/services/api-gateway/src/middleware/correlationId.ts
+services/api-gateway/src/middleware/rateLimiter.ts,API Gateway,Default (60/min) and strict RAG (10/min) rate limiters,/services/api-gateway/src/middleware/rateLimiter.ts
+services/api-gateway/src/utils/logger.ts,API Gateway,Structured Winston logger,/services/api-gateway/src/utils/logger.ts
+services/api-gateway/src/tests/auth.test.ts,Testing,Auth middleware: valid token / expiry / tamper / wrong-secret / role block,/services/api-gateway/src/tests/auth.test.ts
+services/ingestion/app/main.py,Ingestion Service,FastAPI app; lifespan starts sync worker; /ingest/sync and /status endpoints,/services/ingestion/app/main.py
+services/ingestion/app/config.py,Ingestion Service,Pydantic settings for ingestion service,/services/ingestion/app/config.py
+services/ingestion/app/drive/connector.py,Ingestion Service,Drive connector: list files / download / incremental changes; exponential backoff,/services/ingestion/app/drive/connector.py
+services/ingestion/app/extraction/pdf_extractor.py,Ingestion Service,Per-page PDF text extraction using PyMuPDF for real page numbers,/services/ingestion/app/extraction/pdf_extractor.py
+services/ingestion/app/extraction/docx_extractor.py,Ingestion Service,DOCX extraction: LibreOffice PDF conversion primary; virtual pages fallback,/services/ingestion/app/extraction/docx_extractor.py
+services/ingestion/app/chunking/chunker.py,Ingestion Service,Recursive/semantic chunker: 512-token target 50-token overlap; page mapping,/services/ingestion/app/chunking/chunker.py
+services/ingestion/app/indexing/pinecone_client.py,Ingestion Service,Pinecone upsert with mandatory metadata schema; de-indexer by doc filter,/services/ingestion/app/indexing/pinecone_client.py
+services/ingestion/app/workers/pipeline.py,Ingestion Service,Pipeline orchestrator: Drive→extract→chunk→embed→upsert; de-index on delete,/services/ingestion/app/workers/pipeline.py
+services/ingestion/app/workers/sync_worker.py,Ingestion Service,Background polling loop: full sync on first run then incremental,/services/ingestion/app/workers/sync_worker.py
+services/ingestion/tests/test_chunker.py,Testing,Unit tests: page preservation / sequential indices / token limits / empty pages,/services/ingestion/tests/test_chunker.py
+services/rag/app/main.py,RAG Service,FastAPI query endpoint: embed→retrieve(RBAC)→deny/generate→citations,/services/rag/app/main.py
+services/rag/app/config.py,RAG Service,Pydantic settings for RAG service,/services/rag/app/config.py
+services/rag/app/schemas.py,RAG Service,Pydantic request/response schemas,/services/rag/app/schemas.py
+services/rag/app/retrieval/embedder.py,RAG Service,OpenAI query embedder (text-embedding-3-small),/services/rag/app/retrieval/embedder.py
+services/rag/app/retrieval/pinecone_retriever.py,RAG Service,Pinecone retriever with mandatory RBAC filter — security boundary (FR3.1),/services/rag/app/retrieval/pinecone_retriever.py
+services/rag/app/generation/model_adapter.py,RAG Service,LLM adapters: OpenAI + Gemini; fetches active config for zero-restart switching,/services/rag/app/generation/model_adapter.py
+services/rag/app/generation/prompt_builder.py,RAG Service,Anti-injection system prompt + context injection; per-sentence citation mandate,/services/rag/app/generation/prompt_builder.py
+services/rag/app/generation/citation_mapper.py,RAG Service,Citation repair pass: assigns [N] to every sentence; bounds indices to chunk set,/services/rag/app/generation/citation_mapper.py
+services/rag/tests/test_security.py,Testing,RBAC filter tests / cross-role isolation / injection tests / citation bounding,/services/rag/tests/test_security.py
+frontend/src/App.tsx,Frontend,React Router with protected/public route guards and OAuth callback route,/frontend/src/App.tsx
+frontend/src/main.tsx,Frontend,React entry point,/frontend/src/main.tsx
+frontend/src/index.css,Frontend,Global dark premium CSS with glassmorphism and design tokens,/frontend/src/index.css
+frontend/src/context/AuthContext.tsx,Frontend,JWT context: parse / expiry check / sessionStorage / auto-logout timer,/frontend/src/context/AuthContext.tsx
+frontend/src/api/ragClient.ts,Frontend,Axios client with JWT header; sendQuery with stage callbacks,/frontend/src/api/ragClient.ts
+frontend/src/pages/Login.tsx,Frontend,Login page with Google OAuth button and premium dark UI,/frontend/src/pages/Login.tsx
+frontend/src/pages/Chat.tsx,Frontend,Main chat page: messages / stage feedback / citation sidebar / access denial,/frontend/src/pages/Chat.tsx
+frontend/src/pages/AuthCallback.tsx,Frontend,OAuth callback handler: reads token from URL; stores in context; redirects,/frontend/src/pages/AuthCallback.tsx
+frontend/src/components/MessageBubble.tsx,Frontend,Renders inline [N] citation badges as clickable spans,/frontend/src/components/MessageBubble.tsx
+frontend/src/components/CitationSidebar.tsx,Frontend,Citations panel: doc name / URL / page number / snippet cards,/frontend/src/components/CitationSidebar.tsx
+frontend/src/components/StageIndicator.tsx,Frontend,Animated pipeline stage messages (Embedding / Querying / Filtering / Synthesizing),/frontend/src/components/StageIndicator.tsx
+scripts/load_test.js,Testing,k6 load test: 5 VUs 60s; p95 and avg ≤ 5s thresholds; 5 SFRE queries,/scripts/load_test.js
+scripts/freshness_test.py,Testing,Uploads Drive file; polls until queryable; measures freshness latency (NFR3.0),/scripts/freshness_test.py
+scripts/eval_harness.py,Testing,25-query SFRE eval harness: RHR and Fidelity Score; saves JSON results,/scripts/eval_harness.py
+docs/AT4_Project_Review_Report.md,Documentation,Full AT4 project review report,/docs/AT4_Project_Review_Report.md
+docs/requirements_matrix.md,Documentation,FR/NFR traceability matrix,/docs/requirements_matrix.md
+docs/perf.md,Documentation,Load test evidence and bottleneck analysis,/docs/perf.md
+docs/freshness.md,Documentation,Data freshness test evidence,/docs/freshness.md
+docs/security.md,Documentation,Security test evidence: JWT / RBAC / injection / dep scan,/docs/security.md
+docs/eval.md,Documentation,RAG quality evaluation: RHR and Fidelity Score,/docs/eval.md
+README.md,Documentation,Root README: architecture overview / setup / run commands / known limitations,/README.md
